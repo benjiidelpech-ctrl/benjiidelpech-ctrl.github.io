@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Which GitHub Actions jobs only pass after a rerun?</title>
+<meta name="description" content="A job that fails, then passes on the same commit after a rerun is flaky. How to list them with gh, by hand or with the gh-lucky-green extension.">
+<link rel="canonical" href="https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Short answers to GitHub Actions and Claude Code problems">
+<meta property="og:title" content="Which GitHub Actions jobs only pass after a rerun?">
+<meta property="og:description" content="A job that fails, then passes on the same commit after a rerun is flaky. How to list them with gh, by hand or with the gh-lucky-green extension.">
+<meta property="og:url" content="https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Which GitHub Actions jobs only pass after a rerun?",
+  "description": "A job that fails, then passes on the same commit after a rerun is flaky. How to list them with gh, by hand or with the gh-lucky-green extension.",
+  "url": "https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "dateModified": "2026-12-19",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Short answers to GitHub Actions and Claude Code problems",
+    "url": "https://benjiidelpech-ctrl.github.io/"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://benjiidelpech-ctrl.github.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Which GitHub Actions jobs only pass after a rerun?",
+      "item": "https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header><nav><a href="/">Short answers to GitHub Actions and Claude Code problems</a></nav></header>
+<main>
+<h1>Which GitHub Actions jobs only pass after a rerun?</h1>
+<p class="answer">A job that fails at one attempt and passes at a later attempt of the same workflow run, on the same commit, is flaky. GitHub keeps every attempt of a run, so the evidence is there: each attempt has its own list of jobs with their conclusions. You find these jobs by reading the attempts of the runs that were rerun and keeping the jobs that went from failure to success.</p>
+<p class="meta">Updated 2026-12-19</p>
+<section id="quick-check">
+<h2>Check it yourself, by hand</h2>
+
+<p>Find a run that has more than one attempt. <code>gh run list</code> can print the attempt number:</p>
+<pre><code>gh run list -R cli/cli --workflow deployment.yml --json databaseId,attempt,conclusion -L 3
+[{&quot;attempt&quot;:3,&quot;conclusion&quot;:&quot;success&quot;,&quot;databaseId&quot;:49898843460,&quot;headSha&quot;:&quot;2f28d66fec4786d7e0fe6e549407932b73435b81&quot;},{&quot;attempt&quot;:1,...}]</code></pre>
+<p>Then read the jobs of each attempt of that run. This is the REST endpoint for the jobs of one attempt:</p>
+<pre><code>gh api repos/cli/cli/actions/runs/49898843460/attempts/1/jobs --jq &#x27;.jobs[]|[.name,.conclusion]|@tsv&#x27;
+validate-tag-name	success
+windows	success
+macos	success
+linux	success
+release	failure</code></pre>
+<p>Attempt 3 of the same run, with the same command, ends with <code>release</code> at <code>success</code>. <code>gh run view 49898843460 -R cli/cli --attempt 3</code> shows the same attempt as a checklist. A job red at attempt 1 and green at attempt 3 on one commit is a flake candidate. Repeat for each rerun run of the last weeks, and add up the minutes of the failed attempts if you want the cost.</p>
+<p>The rerun itself is documented as <code>gh run rerun RUN_ID --failed</code>. I did not run it for this page, and it creates a new attempt, so use it on a repository you own.</p>
+
+</section>
+<section id="tool">
+<h2>The free tool: <a href="https://github.com/benjiidelpech-ctrl/gh-lucky-green?via=cc-site">gh-lucky-green</a></h2>
+
+<p><a href="https://github.com/benjiidelpech-ctrl/gh-lucky-green?via=cc-site">gh-lucky-green</a> does that loop with a request budget. It lists the runs of the last days, keeps those that were rerun, reads the jobs of each attempt and counts, per job, how many times it failed and then passed.</p>
+<pre><code>gh extension install benjiidelpech-ctrl/gh-lucky-green</code></pre>
+<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. It only sends GET requests. Real output, run on 2026-12-19 from a clone (<code>bash gh-lucky-green</code>, extension not installed) on one workflow of a public repository. Exit code 1:</p>
+<pre><code>bash gh-lucky-green -R cli/cli --days 5 --workflow deployment.yml
+gh-lucky-green  cli/cli  since 2026-12-14 (5 days)  workflow=deployment.yml
+verdict: FLAKY (1 job, 2.9 min lost)
+sampled 1 of 1 runs; 1 reran (attempt &gt; 1), 1 inspected; requests: 5
+green only after a rerun: 1 of 1 inspected
+
+WORKFLOW        JOB      FLAKES  MIN LOST  LAST SEEN   EXAMPLE
+deployment.yml  release  1       2.9       2026-12-16  https://github.com/cli/cli/actions/runs/49898843460/attempts/1
+  evidence  deployment.yml release  run 49898843460: attempt 1 failure -&gt; attempt 2 failure -&gt; attempt 3 success  [GET repos/cli/cli/actions/runs/49898843460/attempts/1..3/jobs]
+sources: 5 API calls (list them with --sources, save the raw responses with --keep DIR)</code></pre>
+<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected). The default budget is 300 requests, <code>--max-requests</code> changes it, and when the sample is partial the header says &ldquo;sampled N of M runs&rdquo;. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
+
+</section>
+<section id="limits">
+<h2>What the tool does not do</h2>
+
+<ul>
+<li>It only sees reruns of the same run. A flake that was &ldquo;fixed&rdquo; by pushing a new commit leaves no trace.</li>
+<li>Jobs are matched by name between attempts. Renamed jobs and matrix entries with changing names are not matched.</li>
+<li>GitHub returns at most 1000 runs per query. On a busy repository, narrow with <code>--days</code> or <code>--workflow</code>.</li>
+<li>Minutes lost are the wall-clock duration of the failed attempts, not billed minutes.</li>
+<li>Zero flakes in a partial sample does not prove there are none.</li>
+<li>It lists jobs. It does not find the cause, quarantine a test or change your workflow.</li>
+</ul>
+
+</section>
+<section id="alternatives">
+<h2>Other solutions</h2>
+
+<p>Similar extensions exist and the core idea is the same. I opened each page before writing this.</p>
+<ul>
+<li><a href="https://github.com/jjohnvu/gh-flaky">gh-flaky</a> (MIT): finds jobs that fail and then pass on the same commit and how much CI time they waste. Its README shows a real run on another public repository, with a rate column and a local cache you can refresh.</li>
+<li><a href="https://github.com/Frank-Li-Yixuan/gh-flakefinder">gh-flakefinder</a> (MIT): <code>gh flakefinder scan</code> reports likely flaky workflow or job runs, can print Markdown evidence, and has an explicit command that can create an issue.</li>
+<li><a href="https://github.com/moveeeax/gh-flaky-detect">gh-flaky-detect</a> (MIT): aims at flaky tests, from JUnit artifacts and job logs. Its README says it is in development and the repository is archived.</li>
+</ul>
+
+</section>
+<section id="sources">
+<h2>Official sources</h2>
+
+<ul>
+<li><a href="https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs">GitHub Docs: Re-running workflows and jobs</a></li>
+<li><a href="https://docs.github.com/en/rest/actions/workflow-jobs">GitHub Docs: REST API for workflow jobs</a></li>
+<li><a href="https://cli.github.com/manual/gh_run_view">GitHub CLI manual: gh run view</a></li>
+</ul>
+
+</section>
+</main>
+<footer><p>Independent project. GitHub and Claude Code are names of their owners. Source of this site: MIT licensed.</p></footer>
+</body>
+</html>

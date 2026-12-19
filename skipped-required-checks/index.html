@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Does a skipped required check count as passing on GitHub?</title>
+<meta name="description" content="A skipped job counts as success, but a whole workflow skipped by a path filter stays Pending and blocks the merge. How to check it with gh.">
+<link rel="canonical" href="https://benjiidelpech-ctrl.github.io/skipped-required-checks/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Short answers to GitHub Actions and Claude Code problems">
+<meta property="og:title" content="Does a skipped required check count as passing on GitHub?">
+<meta property="og:description" content="A skipped job counts as success, but a whole workflow skipped by a path filter stays Pending and blocks the merge. How to check it with gh.">
+<meta property="og:url" content="https://benjiidelpech-ctrl.github.io/skipped-required-checks/">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Does a skipped required check count as passing on GitHub?",
+  "description": "A skipped job counts as success, but a whole workflow skipped by a path filter stays Pending and blocks the merge. How to check it with gh.",
+  "url": "https://benjiidelpech-ctrl.github.io/skipped-required-checks/",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://benjiidelpech-ctrl.github.io/skipped-required-checks/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "dateModified": "2026-12-19",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Short answers to GitHub Actions and Claude Code problems",
+    "url": "https://benjiidelpech-ctrl.github.io/"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://benjiidelpech-ctrl.github.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Does a skipped required check count as passing on GitHub?",
+      "item": "https://benjiidelpech-ctrl.github.io/skipped-required-checks/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header><nav><a href="/">Short answers to GitHub Actions and Claude Code problems</a></nav></header>
+<main>
+<h1>Does a skipped required check count as passing on GitHub?</h1>
+<p class="answer">It depends on what was skipped. A job that GitHub skips because of a conditional (<code>if:</code>) reports &ldquo;Success&rdquo;, so a required check with that name counts as passing. A whole workflow that is skipped by path filtering, branch filtering or a commit message never reports anything: its required checks stay &ldquo;Pending&rdquo; and block the merge. The same word, skipped, gives opposite results.</p>
+<p class="meta">Updated 2026-12-19</p>
+<section id="quick-check">
+<h2>Check it yourself, by hand</h2>
+
+<p>First list which checks the base branch requires. Classic branch protection and repository rulesets are two different places, so read both. On the public repository <code>cli/cli</code>, classic protection answered with three names:</p>
+<pre><code>gh api repos/cli/cli/branches/trunk --jq &#x27;.protection.required_status_checks&#x27;
+{&quot;checks&quot;:[{&quot;app_id&quot;:null,&quot;context&quot;:&quot;build (macos-latest)&quot;},{&quot;app_id&quot;:null,&quot;context&quot;:&quot;build (ubuntu-latest)&quot;},{&quot;app_id&quot;:null,&quot;context&quot;:&quot;build (windows-latest)&quot;}],&quot;contexts&quot;:[&quot;build (macos-latest)&quot;,&quot;build (ubuntu-latest)&quot;,&quot;build (windows-latest)&quot;],&quot;enforcement_level&quot;:&quot;non_admins&quot;}</code></pre>
+<p>The rulesets of the same branch are read with <code>gh api repos/OWNER/REPO/rules/branches/BRANCH</code>. For <code>cli/cli</code> that call returned a single rule of another type and no required check, which is why one source alone can mislead you.</p>
+<p>Then list what ran on the pull request. The <code>--required</code> flag keeps only the required ones:</p>
+<pre><code>gh pr checks 15377 -R cli/cli --required
+build (macos-latest)	pass	4m47s
+build (ubuntu-latest)	pass	3m5s
+build (windows-latest)	pass	7m8s</code></pre>
+<p>Without <code>--required</code> the command lists every check. With <code>--json</code> each check has a <code>bucket</code> field whose value is <code>pass</code>, <code>fail</code>, <code>pending</code>, <code>skipping</code> or <code>cancel</code> (from <code>gh pr checks --help</code>). Compare the two lists name by name: every required name must be present and in the <code>pass</code> bucket. A name in <code>skipping</code> is counted as passing by GitHub. A name that is absent from the list is the other case, a workflow that never ran.</p>
+
+</section>
+<section id="tool">
+<h2>The free tool: <a href="https://github.com/benjiidelpech-ctrl/gh-did-it-run?via=cc-site">gh-did-it-run</a></h2>
+
+<p><a href="https://github.com/benjiidelpech-ctrl/gh-did-it-run?via=cc-site">gh-did-it-run</a> does that comparison for you. It reads the required checks of the base branch, then reports for each one whether it ran, was skipped, was neutral, came from the wrong source or is missing on the head commit.</p>
+<pre><code>gh extension install benjiidelpech-ctrl/gh-did-it-run</code></pre>
+<p>It needs only the <code>gh</code> CLI, authenticated, with read access to the repository. Real output, run on 2026-12-19 from a clone of the repository (<code>bash gh-did-it-run</code>, because I did not install the extension) on a merged pull request of <code>cli/cli</code> with a token that has no admin right there (the classic protection endpoint answers 404, so the tool falls back to the branch endpoint):</p>
+<pre><code>bash gh-did-it-run 15377 -R cli/cli
+cli/cli#15377  base=trunk  head=c2b9994  checks=11  required=3
+  source    POST graphql -&gt; 200
+  source    GET repos/cli/cli/rules/branches/trunk -&gt; 200
+  source    GET repos/cli/cli/branches/trunk/protection/required_status_checks -&gt; 404
+  source    GET repos/cli/cli/branches/trunk -&gt; 200
+  ok        build (ubuntu-latest)  [SUCCESS]
+  ok        build (windows-latest)  [SUCCESS]
+  ok        build (macos-latest)  [SUCCESS]
+verdict: CLEAN</code></pre>
+<p>The classes are <code>REQUIRED_MISSING</code>, <code>REQUIRED_FAILED</code>, <code>REQUIRED_PENDING</code>, <code>REQUIRED_SKIPPED</code>, <code>REQUIRED_NEUTRAL</code> and <code>REQUIRED_WRONG_SOURCE</code>. Exit code 0 means nothing found, 1 a defect on a required check, 2 a usage or API error or required checks that could not be read. When it cannot read the rules it says <code>UNREADABLE</code> and never <code>CLEAN</code>. With <code>--keep DIR</code> it saves what it read, so the verdict can be replayed offline.</p>
+
+</section>
+<section id="limits">
+<h2>What the tool does not do</h2>
+
+<ul>
+<li>Required checks are read as configured today. For an old pull request the rules may have been different when it was merged.</li>
+<li>Only the head commit of the pull request is inspected. Merge queue runs are not, and required workflows defined in rulesets are not read.</li>
+<li>If neither the rulesets nor the branch protection return a required check, the answer is <code>UNREADABLE</code>: it can mean that none is configured, or that your token cannot read them.</li>
+<li>Skipped jobs behind a gate job are often intended (path filters, conditions). The tool tells you they exist, not that they should have run.</li>
+<li>It does not fix your workflow files and it does not change any setting.</li>
+</ul>
+
+</section>
+<section id="alternatives">
+<h2>Other solutions</h2>
+
+<ul>
+<li><a href="https://cli.github.com/manual/gh_pr_checks">gh pr checks</a> is built into the GitHub CLI. With <code>--required</code> it lists the required checks of one pull request. It does not tell you which required name is missing.</li>
+<li><a href="https://github.com/re-actors/alls-green">alls-green</a> is a GitHub Action for the other half of the problem. Its README explains that a single gate job listing the others in <code>needs</code> is skipped, not failed, when a dependency fails, and that it must run with <code>if: always()</code>. It is something you add to your workflow, not a report.</li>
+<li>The settings pages of the repository show the required checks, but not whether they ran on a given commit.</li>
+</ul>
+
+</section>
+<section id="sources">
+<h2>Official sources</h2>
+
+<ul>
+<li><a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks">GitHub Docs: Troubleshooting required status checks</a></li>
+<li><a href="https://docs.github.com/en/rest/checks/runs">GitHub Docs: REST API for check runs</a></li>
+<li><a href="https://cli.github.com/manual/gh_pr_checks">GitHub CLI manual: gh pr checks</a></li>
+</ul>
+
+</section>
+</main>
+<footer><p>Independent project. GitHub and Claude Code are names of their owners. Source of this site: MIT licensed.</p></footer>
+</body>
+</html>

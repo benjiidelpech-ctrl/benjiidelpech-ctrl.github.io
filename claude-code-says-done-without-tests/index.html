@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>How do I stop Claude Code from saying done before the tests passed?</title>
+<meta name="description" content="Use a Stop hook that refuses to let Claude Code finish until a test command exited 0 after the last edit. Manual hook and the proof-gate plugin.">
+<link rel="canonical" href="https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Short answers to GitHub Actions and Claude Code problems">
+<meta property="og:title" content="How do I stop Claude Code from saying done before the tests passed?">
+<meta property="og:description" content="Use a Stop hook that refuses to let Claude Code finish until a test command exited 0 after the last edit. Manual hook and the proof-gate plugin.">
+<meta property="og:url" content="https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How do I stop Claude Code from saying done before the tests passed?",
+  "description": "Use a Stop hook that refuses to let Claude Code finish until a test command exited 0 after the last edit. Manual hook and the proof-gate plugin.",
+  "url": "https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "dateModified": "2026-12-19",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Short answers to GitHub Actions and Claude Code problems",
+    "url": "https://benjiidelpech-ctrl.github.io/"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://benjiidelpech-ctrl.github.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "How do I stop Claude Code from saying done before the tests passed?",
+      "item": "https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header><nav><a href="/">Short answers to GitHub Actions and Claude Code problems</a></nav></header>
+<main>
+<h1>How do I stop Claude Code from saying done before the tests passed?</h1>
+<p class="answer">Add a Stop hook. Claude Code runs it when Claude is about to end its turn, and a hook that returns <code>decision: block</code> with a reason keeps Claude working instead. The hook can run your test command itself and block when the exit code is not 0, or check a record that such a run happened after the last edit. Without a hook, nothing stops a message that says &ldquo;done&rdquo;.</p>
+<p class="meta">Updated 2026-12-19</p>
+<section id="quick-check">
+<h2>Check it yourself, by hand</h2>
+
+<p>The Stop event receives a JSON payload on stdin with, among others, <code>stop_hook_active</code> and <code>last_assistant_message</code>. According to the hooks reference, a Stop hook can print <code>{"decision": "block", "reason": "..."}</code> (or exit with code 2) to prevent Claude from stopping, and the reason is passed to Claude. <code>stop_hook_active</code> is true when Claude is already continuing because of a stop hook, which you check to avoid a loop; after eight blocked stops in a row the docs say Claude Code ends the turn anyway.</p>
+<p>The registration goes in <code>.claude/settings.json</code>:</p>
+<pre><code>{
+  &quot;hooks&quot;: {
+    &quot;Stop&quot;: [
+      {
+        &quot;hooks&quot;: [
+          { &quot;type&quot;: &quot;command&quot;, &quot;command&quot;: &quot;${CLAUDE_PROJECT_DIR}/.claude/hooks/check-done.sh&quot; }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+<p>A minimal <code>.claude/hooks/check-done.sh</code> that runs <code>test/run.sh</code> and blocks on a non-zero exit code:</p>
+<pre><code>#!/usr/bin/env bash
+# Stop hook: block the stop unless the test command exits 0.
+payload=&quot;$(cat)&quot;
+active=&quot;$(printf &#x27;%s&#x27; &quot;$payload&quot; | python3 -c &#x27;import sys,json; print(json.load(sys.stdin).get(&quot;stop_hook_active&quot;, False))&#x27;)&quot;
+[ &quot;$active&quot; = &quot;True&quot; ] &amp;&amp; exit 0
+if ! out=&quot;$(bash test/run.sh 2&gt;&amp;1)&quot;; then
+  python3 -c &#x27;import json,sys; print(json.dumps({&quot;decision&quot;:&quot;block&quot;,&quot;reason&quot;:&quot;Tests exit non-zero. Fix them before you stop.\n&quot;+sys.argv[1][-500:]}))&#x27; &quot;$out&quot;
+fi
+exit 0</code></pre>
+<p>I tried this script with piped payloads, outside a live Claude Code session. With a failing <code>test/run.sh</code> and <code>stop_hook_active</code> false it printed the block decision with the last lines of output. With <code>stop_hook_active</code> true it printed nothing and exited 0. With a passing run it printed nothing:</p>
+<pre><code>{&quot;decision&quot;: &quot;block&quot;, &quot;reason&quot;: &quot;Tests exit non-zero. Fix them before you stop.\nFAIL one&quot;}</code></pre>
+<p>The weak point: it runs the whole suite at every stop, and trusts that <code>test/run.sh</code> really runs tests.</p>
+
+</section>
+<section id="tool">
+<h2>The free tool: <a href="https://github.com/benjiidelpech-ctrl/proof-gate?via=cc-site">proof-gate</a></h2>
+
+<p><a href="https://github.com/benjiidelpech-ctrl/proof-gate?via=cc-site">proof-gate</a> is a Claude Code plugin built on the same hook events. It does not run your tests. It records, after each Bash command, whether a recognised test runner exited 0, together with a fingerprint of the code files of the git repository. At Stop, if Claude&rsquo;s last message claims completion (&ldquo;done&rdquo;, &ldquo;all tests pass&rdquo;, &ldquo;ready to merge&rdquo;) and a repository it edited has no passing run matching the current code, it blocks.</p>
+<pre><code>/plugin marketplace add benjiidelpech-ctrl/proof-gate
+/plugin install proof-gate@runtally</code></pre>
+<p>It needs <code>node</code> and <code>git</code> on your PATH. Real output of <code>bash test/demo.sh</code> from the repository, run on 2026-12-19, three of its six scenes, verbatim (the temporary path differs per run):</p>
+<pre><code>== 1. Claude edits calc.py, then says it is done (no test ran)
+{&quot;decision&quot;:&quot;block&quot;,&quot;reason&quot;:&quot;proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.psLC/demo: last edited file calc.py at 05:54:41; no passing test run recorded\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot.&quot;}
+== 3. Claude fixes the code, pytest passes (exit 0), then claims
+-&gt; no output: the claim is allowed
+== 4. One more edit after the green run, then a claim
+{&quot;decision&quot;:&quot;block&quot;,&quot;reason&quot;:&quot;proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.psLC/demo: last edited file calc.py at 05:54:42; last proof: \&quot;pytest -q\&quot; rc=0 at 05:54:41 (code changed since)\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot.&quot;}</code></pre>
+<p>Runs that do not count: <code>pytest || true</code>, a pipe without pipefail, <code>echo PASS</code>, builds with tests skipped, and runs that executed zero tests. <code>BLOCKED: &lt;cause&gt;</code> in the final message is accepted, so Claude can say it could not test. It sends nothing over the network and stores a small state file per session.</p>
+
+</section>
+<section id="limits">
+<h2>What the tool does not do</h2>
+
+<ul>
+<li>It checks evidence, not truth. A test that exited 0 may be a weak test, and it does not know which tests are relevant to your edit.</li>
+<li>Only completion claims written in English are detected.</li>
+<li>Unusual test commands, such as a custom script not named like a runner, are not recognised. Run a standard runner, or say <code>BLOCKED</code> with the cause.</li>
+<li>Only edits made through the Edit and Write tools in a git repository are seen, not <code>sed -i</code> or a generator run from Bash.</li>
+<li>It does not run, choose or write tests.</li>
+</ul>
+
+</section>
+<section id="alternatives">
+<h2>Other solutions</h2>
+
+<p>Other projects solve the same problem differently. I opened each page.</p>
+<ul>
+<li><a href="https://github.com/raimondasl/isitdone">isitdone</a> (MIT): a Stop hook and CLI that runs the repository&rsquo;s own test, typecheck and lint commands when the agent tries to stop, and also scans the diff for weakened tests. It works with Claude Code and several other agents, and has a GitHub Action. It runs checks itself, where proof-gate waits for yours.</li>
+<li><a href="https://github.com/abranchesia/doneguard">doneguard by abranchesia</a> (MIT, Python): a stop hook that runs the type checker, the linter and related tests on the files changed in the session.</li>
+<li><a href="https://github.com/mkarvan/doneguard">doneguard by mkarvan</a> (MIT, Go binary): runs verify commands at Stop and SubagentStop for Claude Code and Codex CLI, and checks that protected paths were not touched.</li>
+<li>Your own hook, as above, if you want full control.</li>
+</ul>
+
+</section>
+<section id="sources">
+<h2>Official sources</h2>
+
+<ul>
+<li><a href="https://code.claude.com/docs/en/hooks">Claude Code docs: Hooks reference</a></li>
+<li><a href="https://code.claude.com/docs/en/hooks-guide">Claude Code docs: Hooks guide</a></li>
+<li><a href="https://code.claude.com/docs/en/discover-plugins">Claude Code docs: Discover and install plugins</a></li>
+</ul>
+
+</section>
+</main>
+<footer><p>Independent project. GitHub and Claude Code are names of their owners. Source of this site: MIT licensed.</p></footer>
+</body>
+</html>

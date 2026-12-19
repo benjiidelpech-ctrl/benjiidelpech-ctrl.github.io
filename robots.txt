@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://benjiidelpech-ctrl.github.io/sitemap.xml
