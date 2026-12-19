@@ -23,6 +23,7 @@ SLUGS = [
     "skipped-required-checks",
     "claude-code-says-done-without-tests",
     "claude-code-weakens-tests",
+    "flaky-jobs-rerun-same-commit",
 ]
 VOID = {"meta", "link", "br", "hr", "img", "input", "source", "wbr", "col"}
 
@@ -545,6 +546,34 @@ def c_license(root):
     return err
 
 
+def c_shown_fields_requested(root):
+    """A shown `gh ... --json a,b` output holds only the requested fields, whole (no placeholder)."""
+    err = []
+    for r, f in page_files(root).items():
+        if r == "/" or not os.path.isfile(f):
+            continue
+        for block in re.findall(r"<pre><code>(.*?)</code></pre>", read(f), re.S):
+            lines = html.unescape(block).split("\n")
+            m = re.search(r"--json[ =](\S+)", lines[0]) if lines else None
+            if not m or "--jq" in lines[0] or " -q " in lines[0]:
+                continue
+            asked = set(m.group(1).split(","))
+            out = "\n".join(lines[1:]).strip()
+            if "..." in out:
+                err.append("%s: output of '%s' has a placeholder" % (r, lines[0][:50]))
+                continue
+            try:
+                data = json.loads(out)
+            except ValueError:
+                err.append("%s: output of '%s' is not whole JSON" % (r, lines[0][:50]))
+                continue
+            for item in (data if isinstance(data, list) else [data]):
+                extra = set(item) - asked if isinstance(item, dict) else set()
+                if extra:
+                    err.append("%s: output has fields not asked by --json: %s" % (r, sorted(extra)))
+    return err
+
+
 CHECKS = [
     ("files_present", c_files_present),
     ("html_wellformed", c_html_wellformed),
@@ -568,6 +597,7 @@ CHECKS = [
     ("page_structure_and_theme", c_page_structure),
     ("license_mit", c_license),
     ("date_modified_is_visible_updated", c_date_modified_is_updated),
+    ("shown_fields_are_requested_by_json", c_shown_fields_requested),
 ]
 
 
@@ -586,6 +616,10 @@ def _sub(path, old, new, count=1):
 
 def _first(root):
     return os.path.join(root, SLUGS[0], "index.html")
+
+
+def _flaky(root):
+    return os.path.join(root, SLUGS[3], "index.html")
 
 
 def _second(root):
@@ -624,6 +658,7 @@ MUTATIONS = {
     "page_structure_and_theme": lambda r: _sub(os.path.join(r, "style.css"), "prefers-color-scheme: dark", "prefers-color-scheme: nope"),
     "date_modified_is_visible_updated": lambda r: _sub(_first(r), '<p class="meta">Updated 2026-12-19</p>', '<p class="meta">Updated 2026-12-18</p>'),
     "license_mit": lambda r: _sub(os.path.join(r, "LICENSE"), "Permission is hereby granted", "Nothing is granted"),
+    "shown_fields_are_requested_by_json": lambda r: _sub(_flaky(r), "&quot;attempt&quot;:3,", "&quot;attempt&quot;:3,&quot;headSha&quot;:&quot;x&quot;,"),
 }
 # Extra red cases for the same checks (a second, different way to break them).
 EXTRA = [
@@ -634,6 +669,7 @@ EXTRA = [
     ("canonical_is_page_address", lambda r: _sub(_second(r), 'rel="canonical" href="' + BASE + "/" + SLUGS[1] + '/"',
                                                'rel="canonical" href="' + BASE + "/" + SLUGS[0] + '/"')),
     ("jsonld_parses_and_matches", lambda r: _sub(_second(r), '"url": "' + BASE + "/" + SLUGS[1] + '/"', '"url": "' + BASE + '/other/"')),
+    ("shown_fields_are_requested_by_json", lambda r: _sub(_flaky(r), "[{&quot;attempt&quot;:3", "[{...}, {&quot;attempt&quot;:3")),
     ("sitemap_both_ways", lambda r: _sub(os.path.join(r, "sitemap.xml"), "<url>", "<url><loc>" + BASE + "/extra/</loc></url><url>")),
 ]
 

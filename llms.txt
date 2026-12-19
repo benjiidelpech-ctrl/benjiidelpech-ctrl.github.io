@@ -5,3 +5,4 @@
 - [Does a skipped required check count as passing on GitHub?](https://benjiidelpech-ctrl.github.io/skipped-required-checks/): A skipped job counts as success, but a whole workflow skipped by a filter stays Pending and blocks the merge.
 - [How do I stop Claude Code from saying done before the tests passed?](https://benjiidelpech-ctrl.github.io/claude-code-says-done-without-tests/): A Stop hook can refuse the final message until a test command has exited 0 after the last edit.
 - [How do I stop Claude Code from weakening tests to make them pass?](https://benjiidelpech-ctrl.github.io/claude-code-weakens-tests/): Permission rules and a PreToolUse hook can ask before an edit skips, removes or disables a test.
+- [Which GitHub Actions jobs only pass after a rerun?](https://benjiidelpech-ctrl.github.io/flaky-jobs-rerun-same-commit/): Jobs that fail, then pass on the same commit after a rerun, can be listed from the attempts GitHub keeps.
