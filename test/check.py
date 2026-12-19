@@ -673,6 +673,25 @@ def c_published_not_after_modified(root):
     return err
 
 
+def _prose(raw):
+    m = re.search(r"<main.*?</main>", raw, re.S)
+    s = m.group(0) if m else raw
+    s = re.sub(r"<(pre|code|script|style)\b.*?</\1>", "X", s, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", "", s))
+
+
+PUNCT_BAD = re.compile(r",\.|\.,|,,|(?<!\.)\.\.(?!\.)|[ \t]+[,.]")
+
+
+def c_no_doubled_punctuation(root):
+    err = []
+    for r, p in _pages(root).items():
+        for m in PUNCT_BAD.finditer(_prose(read(os.path.join(root, r.lstrip("/"), "index.html")))):
+            txt = _prose(read(os.path.join(root, r.lstrip("/"), "index.html")))
+            err.append("%s: punctuation %r near %r" % (r, m.group(0), txt[max(0, m.start() - 25):m.end() + 15]))
+    return err
+
+
 CHECKS = [
     ("files_present", c_files_present),
     ("html_wellformed", c_html_wellformed),
@@ -701,6 +720,7 @@ CHECKS = [
     ("announced_version_matches_recording", c_announced_version_matches_recording),
     ("own_urls_resolve", c_own_urls_resolve),
     ("published_not_after_modified", c_published_not_after_modified),
+    ("no_doubled_punctuation", c_no_doubled_punctuation),
 ]
 
 
@@ -766,6 +786,7 @@ MUTATIONS = {
     "announced_version_matches_recording": lambda r: _sub(_flaky(r), "(version ", "(version 9."),
     "own_urls_resolve": lambda r: _sub(os.path.join(r, "llms.txt"), BASE + "/" + SLUGS[0] + "/", BASE + "/ghost-page/"),
     "published_not_after_modified": lambda r: _sub(_first(r), '"dateModified": "2026-12-19"', '"dateModified": "2026-12-18"'),
+    "no_doubled_punctuation": lambda r: _sub(_first(r), "</main>", "<p>wrong,. here</p></main>"),
 }
 # Extra red cases for the same checks (a second, different way to break them).
 EXTRA = [

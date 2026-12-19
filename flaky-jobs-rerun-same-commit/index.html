@@ -96,7 +96,7 @@ deployment.yml  release  1       2.9       2026-12-16  https://github.com/cli/cl
 sources: 5 API calls (list them with --sources, save the raw responses with --keep DIR)</code></pre>
 <p>Cancelled jobs are never counted as flaky. Jobs cancelled before any runner took them and green on the rerun go in a separate list, with no cause given.</p>
 <p>Licence of the tool, from its LICENSE file: free to use for personal and commercial work, with no resale or redistribution of the software. It is not an open-source licence.</p>
-<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected, or a job name repeated within an attempt and no other flake found). The default budget is 300 requests, <code>--max-requests</code> changes it,. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
+<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected, or a job name repeated within an attempt and no other flake found). The default budget is 300 requests, <code>--max-requests</code> changes it. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
 
 </section>
 <section id="limits">
@@ -107,7 +107,7 @@ sources: 5 API calls (list them with --sources, save the raw responses with --ke
 <li>Jobs are matched by name between attempts. Renamed jobs and matrix entries with changing names are not matched. A name that appears twice in one attempt cannot be paired: the tool sets it apart, never guesses, and does not count it.</li>
 <li>The tool reads up to 1000 runs per filtered query. On a busy repository, narrow with <code>--days</code> or <code>--workflow</code>.</li>
 <li>Minutes lost are the wall-clock duration of the failed attempts, not billed minutes.</li>
-<li>A job that only aggregates the others can be counted as flaky while it just mirrors them. On go-webgpu/goffi, for runs created since 2026-12-17, the tool listed a final &ldquo;CI Success&rdquo; job for 7 runs. In 6 of them it reported no other flaky job, only cancelled ones.</li>
+<li>A job that only aggregates the others can be counted as flaky while it just mirrors them. On go-webgpu/goffi, for runs created since 2026-12-17, the tool listed a final &ldquo;CI Success&rdquo; job for 7 runs. In 6 of them, the only other jobs that had not passed were cancelled, not failed.</li>
 <li>The minutes can be overestimated when GitHub copies a job&rsquo;s timestamps from one attempt to the next.</li>
 <li>On a very large repository the read can take a long time with no output. Two days of runs on that busy repository took about 10 minutes and 111 requests.</li>
 <li>Zero flakes in a partial sample does not prove there are none.</li>
