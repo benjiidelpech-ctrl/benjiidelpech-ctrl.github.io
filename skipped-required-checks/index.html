@@ -82,8 +82,8 @@ build (windows-latest)	pass	7m8s</code></pre>
 
 <p><a href="https://github.com/benjiidelpech-ctrl/gh-did-it-run?via=cc-site">gh-did-it-run</a> does that comparison for you. It reads the required checks of the base branch, then reports for each one whether it ran, was skipped, was neutral, came from the wrong source or is missing on the head commit.</p>
 <pre><code>gh extension install benjiidelpech-ctrl/gh-did-it-run</code></pre>
-<p>It needs only the <code>gh</code> CLI, authenticated, with read access to the repository. Real output, run on 2026-12-19 from a clone of the repository (<code>bash gh-did-it-run</code>, because I did not install the extension) on a merged pull request of <code>cli/cli</code> with a token that has no admin right there (the classic protection endpoint answers 404, so the tool falls back to the branch endpoint):</p>
-<pre><code>bash gh-did-it-run 15377 -R cli/cli
+<p>It needs only the <code>gh</code> CLI, authenticated, with read access to the repository. Real output of the installed extension (version 0.1.10, installed with the command above), run on 2026-12-19 on a merged pull request of <code>cli/cli</code> with a token that has no admin right there (the classic protection endpoint answers 404, so the tool falls back to the branch endpoint):</p>
+<pre><code>gh did-it-run 15377 -R cli/cli
 cli/cli#15377  base=trunk  head=c2b9994  checks=11  required=3
   source    POST graphql -&gt; 200
   source    GET repos/cli/cli/rules/branches/trunk -&gt; 200

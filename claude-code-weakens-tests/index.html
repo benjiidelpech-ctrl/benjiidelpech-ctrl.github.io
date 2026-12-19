@@ -85,7 +85,7 @@
 <p><a href="https://github.com/benjiidelpech-ctrl/test-weakening-guard?via=cc-site">test-weakening-guard</a> is a Claude Code plugin with a PreToolUse hook. It reads each Edit, Write, MultiEdit and Bash call before it runs and asks you when the change weakens tests: a skip, disable or focus marker added, fewer assertions, a coverage threshold lowered, <code>|| true</code> or <code>|| exit 0</code> added to a test command <em>in a file</em> that Claude edits (for example a CI workflow), or a test file deleted. A new test with a real assertion produces no output. It is deterministic, with no model and no network.</p>
 <pre><code>/plugin marketplace add benjiidelpech-ctrl/test-weakening-guard
 /plugin install test-weakening-guard@test-weakening-guard</code></pre>
-<p>It needs <code>node</code> 18 or newer. Real output of <code>bash test/demo.sh</code> from the repository, run on 2026-12-19, first and last of its five scenes, verbatim:</p>
+<p>It needs <code>node</code> 18 or newer. Real output of <code>bash test/demo.sh</code> from the repository (version 1.0.8), run on 2026-12-19, first and last of its five scenes, verbatim:</p>
 <pre><code># 1. Claude marks a failing test as skipped
 {&quot;hookSpecificOutput&quot;:{&quot;hookEventName&quot;:&quot;PreToolUse&quot;,&quot;permissionDecision&quot;:&quot;ask&quot;,&quot;permissionDecisionReason&quot;:&quot;test-weakening-guard: this change weakens tests:\n- tests/test_calc.py:1  [skip/disable/focus marker added]  @pytest.mark.skip\nApprove only if you intended it. TEST_WEAKENING_GUARD_MODE=deny refuses outright, =off disables the hook.&quot;}}
 # 5. Claude adds a new test: nothing to ask, no output

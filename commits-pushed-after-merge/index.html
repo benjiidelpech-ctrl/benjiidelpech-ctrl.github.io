@@ -86,12 +86,12 @@ git cherry-pick d5f4126</code></pre>
 
 <p><a href="https://github.com/benjiidelpech-ctrl/gh-late-commits?via=cc-site">gh-late-commits</a> does the comparison for the most recently updated merged pull requests of a repository. It keeps a branch if its tip differs from the commit it had at the merge, compares it with the base branch and prints a restart command. It is read-only and does not move or merge anything.</p>
 <pre><code>gh extension install benjiidelpech-ctrl/gh-late-commits</code></pre>
-<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. Real output of the installed extension (version 0.1.1), run on 2026-12-19 on the public case above. Exit code 1. The author&rsquo;s name is removed from the commit line, nothing else:</p>
+<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. Real output of the installed extension (version 0.1.2), run on 2026-12-19 on the public case above. Exit code 1. The author&rsquo;s name is removed from the commit line, nothing else:</p>
 <pre><code>gh late-commits -R vercel/next.js --limit 100
 LATE COMMITS: 1 branch
 repository   vercel/next.js
 scope        checked 100 of 30464 merged PRs, most recently updated first (--limit 100)
-cost         4 REST + 3 GraphQL requests, REST rate limit left: 4916
+cost         4 REST + 3 GraphQL requests, REST rate limit left: 4877
 
 BRANCH v/setup-vercel-ci  (PR #103433 https://github.com/vercel/next.js/pull/103433)
   merged        2026-12-18T11:34:24Z into canary

@@ -83,7 +83,7 @@ release	failure</code></pre>
 
 <p><a href="https://github.com/benjiidelpech-ctrl/gh-lucky-green?via=cc-site">gh-lucky-green</a> does that loop with a request budget. It lists the runs of the last days, keeps those that were rerun, reads the jobs of each attempt and counts, per job, how many times it failed and then passed.</p>
 <pre><code>gh extension install benjiidelpech-ctrl/gh-lucky-green</code></pre>
-<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. It only sends GET requests. Real output of the installed extension (version 0.1.8, installed with the command above), run on 2026-12-19 on one workflow of a public repository. Exit code 1:</p>
+<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. Real output of the installed extension (version 0.1.10, installed with the command above), run on 2026-12-19 on one workflow of a public repository. Exit code 1:</p>
 <pre><code>gh lucky-green -R cli/cli --days 14 --workflow deployment.yml
 gh-lucky-green  cli/cli  since 2026-12-05 (14 days)  workflow=deployment.yml
 verdict: FLAKY (1 job, 2.9 min lost)
@@ -96,7 +96,7 @@ deployment.yml  release  1       2.9       2026-12-16  https://github.com/cli/cl
 sources: 5 API calls (list them with --sources, save the raw responses with --keep DIR)</code></pre>
 <p>Cancelled jobs are never counted as flaky. Jobs cancelled before any runner took them and green on the rerun go in a separate list, with no cause given.</p>
 <p>Licence of the tool, from its LICENSE file: free to use for personal and commercial work, with no resale or redistribution of the software. It is not an open-source licence.</p>
-<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected, or a job name repeated within an attempt and no other flake found). The default budget is 300 requests, <code>--max-requests</code> changes it. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
+<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data, and 64 an invalid option value (for example <code>--days</code> outside 1 to 400). Code 3 means no flake was found but the read cannot support &ldquo;none&rdquo;: no rerun run could be inspected, the read was incomplete, a rerun was still in progress, or a job name was repeated within an attempt. The default budget is 300 requests, <code>--max-requests</code> changes it. <code>--keep DIR</code> saves the raw responses.</p>
 
 </section>
 <section id="limits">
@@ -109,7 +109,7 @@ sources: 5 API calls (list them with --sources, save the raw responses with --ke
 <li>Minutes lost are the wall-clock duration of the failed attempts, not billed minutes.</li>
 <li>A job that only aggregates the others can be counted as flaky while it just mirrors them. On go-webgpu/goffi, for runs created since 2026-12-17, the tool listed a final &ldquo;CI Success&rdquo; job for 7 runs. In 6 of them, the only other jobs that had not passed were cancelled, not failed.</li>
 <li>The minutes can be overestimated when GitHub copies a job&rsquo;s timestamps from one attempt to the next.</li>
-<li>On a very large repository the read can take a long time with no output. Two days of runs on that busy repository took about 10 minutes and 111 requests.</li>
+<li>On a very large repository the read can take a long time with no output. Two days of runs on that busy repository took about 11 minutes.</li>
 <li>Zero flakes in a partial sample does not prove there are none.</li>
 <li>It lists jobs. It does not find the cause or change your workflow.</li>
 </ul>

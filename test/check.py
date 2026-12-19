@@ -575,7 +575,7 @@ def c_shown_fields_requested(root):
     return err
 
 
-TOOL_BLOCK_RE = re.compile(r"^(gh lucky-green|gh late-commits|bash gh-did-it-run|== 1\.|# 1\. )")
+TOOL_BLOCK_RE = re.compile(r"^(gh lucky-green|gh late-commits|gh did-it-run|bash gh-did-it-run|== 1\.|# 1\. )")
 
 
 def _fixtures(root):
@@ -660,6 +660,68 @@ def c_own_urls_resolve(root):
     return err
 
 
+def _linked_tools(root):
+    """{page: [repo, ...]} for every page that links one of our tools with the tracking parameter."""
+    out = {}
+    for r, f in page_files(root).items():
+        if r == "/" or not os.path.isfile(f):
+            continue
+        out[r] = sorted(set(re.findall(re.escape(OUR) + r"([A-Za-z0-9._-]+)" + re.escape(VIA), read(f))))
+    return out
+
+
+def c_every_tool_recorded(root):
+    """A tool a page presents has a recorded output and a recorded version, so neither can drift unseen."""
+    d = os.path.join(root, "test", "fixtures")
+    names = os.listdir(d) if os.path.isdir(d) else []
+    err = []
+    for r, repos in _linked_tools(root).items():
+        for repo in repos:
+            if repo + ".version" not in names:
+                err.append("%s: no recorded version for %s" % (r, repo))
+            if not any(n.startswith(repo + ".") and n.endswith(".txt") for n in names):
+                err.append("%s: no recorded output for %s" % (r, repo))
+    return err
+
+
+def _codes_text(path):
+    m = re.search(r"<main.*?</main>", read(path), re.S)
+    out = []
+    for line in (m.group(0) if m else "").split("\n"):
+        text = html.unescape(re.sub(r"<[^>]+>", "", line))
+        if re.search(r"Exit codes?\b", text):
+            out.append(text)
+    return " ".join(out)
+
+
+def c_exit_codes_listed(root):
+    """The page that documents a tool lists every exit code the tool documents."""
+    err = []
+    for slug, codes in EXIT_CODES.items():
+        f = os.path.join(root, slug, "index.html")
+        if not os.path.isfile(f):
+            continue
+        said = {int(n) for n in re.findall(r"(?<![\w.-])(\d+)(?![\w.-])", _codes_text(f))}
+        missing = [c for c in codes if c not in said]
+        if missing:
+            err.append("/%s/: exit code line misses %s" % (slug, missing))
+    return err
+
+
+def c_home_and_llms_say_the_same(root):
+    """The one-sentence answer of a page is the same text in index.html and in llms.txt."""
+    home, llms = read(os.path.join(root, "index.html")), read(os.path.join(root, "llms.txt"))
+    err = []
+    for slug in SLUGS:
+        a = re.search(r'<a href="/%s/">.*?</a><br>(.*?)</li>' % re.escape(slug), home, re.S)
+        b = re.search(r"\]\(%s/%s/\): (.*)" % (re.escape(BASE), re.escape(slug)), llms)
+        if not a or not b:
+            err.append("/%s/: sentence missing in %s" % (slug, "index.html" if not a else "llms.txt"))
+        elif html.unescape(a.group(1)).strip() != b.group(1).strip():
+            err.append("/%s/: index.html and llms.txt say different things" % slug)
+    return err
+
+
 def c_published_not_after_modified(root):
     err = []
     for r, p in _pages(root).items():
@@ -692,6 +754,9 @@ def c_no_doubled_punctuation(root):
     return err
 
 
+EXIT_CODES = {SLUGS[0]: (0, 1, 2), SLUGS[3]: (0, 1, 2, 3, 64), SLUGS[4]: (0, 1, 2, 64)}
+
+
 CHECKS = [
     ("files_present", c_files_present),
     ("html_wellformed", c_html_wellformed),
@@ -721,6 +786,9 @@ CHECKS = [
     ("own_urls_resolve", c_own_urls_resolve),
     ("published_not_after_modified", c_published_not_after_modified),
     ("no_doubled_punctuation", c_no_doubled_punctuation),
+    ("every_tool_recorded", c_every_tool_recorded),
+    ("exit_codes_listed", c_exit_codes_listed),
+    ("home_and_llms_say_the_same", c_home_and_llms_say_the_same),
 ]
 
 
@@ -786,6 +854,9 @@ MUTATIONS = {
     "announced_version_matches_recording": lambda r: _sub(_flaky(r), "(version ", "(version 9."),
     "own_urls_resolve": lambda r: _sub(os.path.join(r, "llms.txt"), BASE + "/" + SLUGS[0] + "/", BASE + "/ghost-page/"),
     "published_not_after_modified": lambda r: _sub(_first(r), '"dateModified": "2026-12-19"', '"dateModified": "2026-12-18"'),
+    "every_tool_recorded": lambda r: _rm(os.path.join(r, "test", "fixtures", "proof-gate.version")),
+    "exit_codes_listed": lambda r: _sub(_flaky(r), ", and 64 an invalid option value", ", and 65 an invalid option value"),
+    "home_and_llms_say_the_same": lambda r: _sub(os.path.join(r, "llms.txt"), "Commits pushed to a branch after", "Commits pushed to a branch, sometimes, after"),
     "no_doubled_punctuation": lambda r: _sub(_first(r), "</main>", "<p>wrong,. here</p></main>"),
 }
 # Extra red cases for the same checks (a second, different way to break them).

@@ -1,6 +1,6 @@
 == 1. Claude edits calc.py, then says it is done (no test ran)
-{"decision":"block","reason":"proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.psLC/demo: last edited file calc.py at 05:54:41; no passing test run recorded\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot."}
+{"decision":"block","reason":"proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.my5R/demo: last edited file calc.py at 17:25:10; no passing test run recorded\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot."}
 == 3. Claude fixes the code, pytest passes (exit 0), then claims
 -> no output: the claim is allowed
 == 4. One more edit after the green run, then a claim
-{"decision":"block","reason":"proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.psLC/demo: last edited file calc.py at 05:54:42; last proof: \"pytest -q\" rc=0 at 05:54:41 (code changed since)\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot."}
+{"decision":"block","reason":"proof-gate: completion claimed without a fresh passing test run:\n- repo /private/tmp/pg.my5R/demo: last edited file calc.py at 17:25:11; last proof: \"pytest -q\" rc=0 at 17:25:11 (code changed since)\nRun the relevant tests (exit code 0, on the current code), or state BLOCKED and the cause if you cannot."}

@@ -2,7 +2,7 @@ gh late-commits -R vercel/next.js --limit 100
 LATE COMMITS: 1 branch
 repository   vercel/next.js
 scope        checked 100 of 30464 merged PRs, most recently updated first (--limit 100)
-cost         4 REST + 3 GraphQL requests, REST rate limit left: 4916
+cost         4 REST + 3 GraphQL requests, REST rate limit left: 4877
 
 BRANCH v/setup-vercel-ci  (PR #103433 https://github.com/vercel/next.js/pull/103433)
   merged        2026-12-18T11:34:24Z into canary
