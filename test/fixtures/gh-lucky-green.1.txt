@@ -1,0 +1,10 @@
+gh lucky-green -R cli/cli --days 14 --workflow deployment.yml
+gh-lucky-green  cli/cli  since 2026-12-05 (14 days)  workflow=deployment.yml
+verdict: FLAKY (1 job, 2.9 min lost)
+sampled 2 of 2 runs; 1 reran (attempt > 1), 1 inspected; requests: 5
+green only after a rerun: 1 of 1 inspected
+
+WORKFLOW        JOB      FLAKES  MIN LOST  LAST SEEN   EXAMPLE
+deployment.yml  release  1       2.9       2026-12-16  https://github.com/cli/cli/actions/runs/49898843460/attempts/1
+  evidence  deployment.yml release  run 49898843460: attempt 1 failure -> attempt 2 failure -> attempt 3 success  [GET repos/cli/cli/actions/runs/49898843460/attempts/1..3/jobs]
+sources: 5 API calls (list them with --sources, save the raw responses with --keep DIR)

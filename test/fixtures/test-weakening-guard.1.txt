@@ -1,0 +1,4 @@
+# 1. Claude marks a failing test as skipped
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"test-weakening-guard: this change weakens tests:\n- tests/test_calc.py:1  [skip/disable/focus marker added]  @pytest.mark.skip\nApprove only if you intended it. TEST_WEAKENING_GUARD_MODE=deny refuses outright, =off disables the hook."}}
+# 5. Claude adds a new test: nothing to ask, no output
+-> no output: the edit goes through

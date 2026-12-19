@@ -24,6 +24,7 @@ SLUGS = [
     "claude-code-says-done-without-tests",
     "claude-code-weakens-tests",
     "flaky-jobs-rerun-same-commit",
+    "commits-pushed-after-merge",
 ]
 VOID = {"meta", "link", "br", "hr", "img", "input", "source", "wbr", "col"}
 
@@ -574,6 +575,104 @@ def c_shown_fields_requested(root):
     return err
 
 
+TOOL_BLOCK_RE = re.compile(r"^(gh lucky-green|gh late-commits|bash gh-did-it-run|== 1\.|# 1\. )")
+
+
+def _fixtures(root):
+    d = os.path.join(root, "test", "fixtures")
+    if not os.path.isdir(d):
+        return {}
+    return {n: read(os.path.join(d, n)).rstrip("\n") for n in sorted(os.listdir(d)) if n.endswith(".txt")}
+
+
+def _pre_blocks(path):
+    return [html.unescape(b).rstrip("\n") for b in re.findall(r"<pre><code>(.*?)</code></pre>", read(path), re.S)]
+
+
+def c_tool_output_matches_fixture(root):
+    """A pasted tool output is the recorded raw output, byte for byte, and each recording is shown."""
+    fx = _fixtures(root)
+    err = []
+    if not fx:
+        return ["no recorded outputs in test/fixtures"]
+    shown = set()
+    for r, f in page_files(root).items():
+        if r == "/" or not os.path.isfile(f):
+            continue
+        for b in _pre_blocks(f):
+            if not TOOL_BLOCK_RE.match(b):
+                continue
+            if b in fx.values():
+                shown.add(b)
+            else:
+                err.append("%s: pasted output of '%s' matches no recording" % (r, b.split("\n")[0][:50]))
+    for n, v in fx.items():
+        if v not in shown:
+            err.append("recording %s is not shown on any page" % n)
+    return err
+
+
+def c_announced_version_matches_recording(root):
+    """The version a page announces for a tool is the one its recorded --version printed."""
+    d = os.path.join(root, "test", "fixtures")
+    err = []
+    if not os.path.isdir(d):
+        return ["no recorded outputs in test/fixtures"]
+    for n in sorted(os.listdir(d)):
+        if not n.endswith(".version"):
+            continue
+        repo = n[: -len(".version")]
+        m = re.fullmatch(r"\S+ (\d+\.\d+\.\d+)\s*", read(os.path.join(d, n)))
+        if not m:
+            err.append("%s: not '<name> X.Y.Z'" % n)
+            continue
+        hit = False
+        for r, f in page_files(root).items():
+            if r == "/" or not os.path.isfile(f) or (OUR + repo + VIA) not in read(f):
+                continue
+            hit = True
+            said = re.findall(r"\bversion (\d+\.\d+\.\d+)", " ".join(parse(f).main_text))
+            if said != [m.group(1)]:
+                err.append("%s: announces version %s, recording says %s" % (r, said, m.group(1)))
+        if not hit:
+            err.append("%s: no page links this tool" % n)
+    return err
+
+
+def c_own_urls_resolve(root):
+    """Own addresses outside the page links (llms.txt, robots.txt, stylesheet) point to real files."""
+    err = []
+    urls = []
+    for n in ("llms.txt", "robots.txt"):
+        p = os.path.join(root, n)
+        if os.path.isfile(p):
+            urls += [(n, u) for u in re.findall(re.escape(BASE) + r"[^\s)>\"]*", read(p))]
+    for r, f in page_files(root).items():
+        if os.path.isfile(f):
+            urls += [(r, h) for h in parse(f).res if h and h.startswith("/")]
+    for src, u in urls:
+        path = urlparse(u).path or "/"
+        f = os.path.join(root, path.lstrip("/"))
+        if path.endswith("/"):
+            f = os.path.join(f, "index.html")
+        if not os.path.isfile(f):
+            err.append("%s: %s points to no file" % (src, u))
+    return err
+
+
+def c_published_not_after_modified(root):
+    err = []
+    for r, p in _pages(root).items():
+        if r == "/":
+            continue
+        _, docs = _jsonld(p, r)
+        art = {d.get("@type"): d for d in docs if isinstance(d, dict)}.get("TechArticle") or {}
+        a, b = art.get("datePublished", ""), art.get("dateModified", "")
+        if a and b and a > b:
+            err.append("%s: datePublished %s is after dateModified %s" % (r, a, b))
+    return err
+
+
 CHECKS = [
     ("files_present", c_files_present),
     ("html_wellformed", c_html_wellformed),
@@ -598,6 +697,10 @@ CHECKS = [
     ("license_mit", c_license),
     ("date_modified_is_visible_updated", c_date_modified_is_updated),
     ("shown_fields_are_requested_by_json", c_shown_fields_requested),
+    ("tool_output_matches_fixture", c_tool_output_matches_fixture),
+    ("announced_version_matches_recording", c_announced_version_matches_recording),
+    ("own_urls_resolve", c_own_urls_resolve),
+    ("published_not_after_modified", c_published_not_after_modified),
 ]
 
 
@@ -659,6 +762,10 @@ MUTATIONS = {
     "date_modified_is_visible_updated": lambda r: _sub(_first(r), '<p class="meta">Updated 2026-12-19</p>', '<p class="meta">Updated 2026-12-18</p>'),
     "license_mit": lambda r: _sub(os.path.join(r, "LICENSE"), "Permission is hereby granted", "Nothing is granted"),
     "shown_fields_are_requested_by_json": lambda r: _sub(_flaky(r), "&quot;attempt&quot;:3,", "&quot;attempt&quot;:3,&quot;headSha&quot;:&quot;x&quot;,"),
+    "tool_output_matches_fixture": lambda r: _sub(_flaky(r), "1 job, 2.9 min lost", "1 job, 2.8 min lost"),
+    "announced_version_matches_recording": lambda r: _sub(_flaky(r), "(version ", "(version 9."),
+    "own_urls_resolve": lambda r: _sub(os.path.join(r, "llms.txt"), BASE + "/" + SLUGS[0] + "/", BASE + "/ghost-page/"),
+    "published_not_after_modified": lambda r: _sub(_first(r), '"dateModified": "2026-12-19"', '"dateModified": "2026-12-18"'),
 }
 # Extra red cases for the same checks (a second, different way to break them).
 EXTRA = [

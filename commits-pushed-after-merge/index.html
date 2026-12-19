@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Where did the commits pushed after my pull request was merged go?</title>
+<meta name="description" content="Commits pushed after a pull request was merged are in no pull request and not on the base branch. How to find them with git, and a real public case.">
+<link rel="canonical" href="https://benjiidelpech-ctrl.github.io/commits-pushed-after-merge/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Short answers to GitHub Actions and Claude Code problems">
+<meta property="og:title" content="Where did the commits pushed after my pull request was merged go?">
+<meta property="og:description" content="Commits pushed after a pull request was merged are in no pull request and not on the base branch. How to find them with git, and a real public case.">
+<meta property="og:url" content="https://benjiidelpech-ctrl.github.io/commits-pushed-after-merge/">
+<link rel="stylesheet" href="/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Where did the commits pushed after my pull request was merged go?",
+  "description": "Commits pushed after a pull request was merged are in no pull request and not on the base branch. How to find them with git, and a real public case.",
+  "url": "https://benjiidelpech-ctrl.github.io/commits-pushed-after-merge/",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://benjiidelpech-ctrl.github.io/commits-pushed-after-merge/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "dateModified": "2026-12-19",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Short answers to GitHub Actions and Claude Code problems",
+    "url": "https://benjiidelpech-ctrl.github.io/"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://benjiidelpech-ctrl.github.io/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Where did the commits pushed after my pull request was merged go?",
+      "item": "https://benjiidelpech-ctrl.github.io/commits-pushed-after-merge/"
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header><nav><a href="/">Short answers to GitHub Actions and Claude Code problems</a></nav></header>
+<main>
+<h1>Where did the commits pushed after my pull request was merged go?</h1>
+<p class="answer">A commit pushed to a branch after its pull request was merged is not added to that pull request. Unless someone opens a new pull request, it is in no pull request and not on the base branch. Comparing the branch with the base lists them. In one public case I checked, nothing was lost: the same work was merged through a second pull request.</p>
+<p class="meta">Updated 2026-12-19</p>
+<section id="quick-check">
+<h2>Check it yourself, by hand</h2>
+
+<p>In a throwaway local repository I merged a feature branch into <code>main</code>, then pushed one more commit to the branch. The push was accepted.</p>
+<pre><code>git fetch origin
+git log --oneline origin/main..origin/feat
+d5f4126 late
+
+git branch -r --no-merged origin/main
+  origin/feat</code></pre>
+<p>The first command lists the commits that are on the branch and not on the base. The second lists remote branches not fully merged.</p>
+<p>To restart from those commits, cherry-pick them onto a branch from the base (no conflict in the test):</p>
+<pre><code>git switch -c rescue origin/main
+git cherry-pick d5f4126</code></pre>
+<p>After a squash merge, <code>origin/main..origin/feat</code> also lists the original branch commits, so compare file content or dates.</p>
+<h3>A public case</h3>
+<p>In one public case (<a href="https://github.com/vercel/next.js/pull/103433" rel="noopener">vercel/next.js pull request 103433</a>), the API on 2026-12-19 shows the following. The pull request was merged at 2026-12-18T11:34:24Z with head <code>cab9d9226b</code>, and its 5 commits do not include <code>fcc31c46d4</code>. That commit is dated 13:28:38Z, on a branch named like the pull request&rsquo;s head branch. It is in no pull request, and comparing it with the base branch <code>canary</code> gives &ldquo;diverged&rdquo;, 1 commit ahead. Its timeline has merged, closed and head_ref_deleted, then references, and no push event.</p>
+<p>Nothing was lost there. A new pull request, 103565, was opened at 13:30:04Z and merged at 18:32:17Z, and its files include the five files that commit touched. I do not claim this happens often.</p>
+
+</section>
+<section id="tool">
+<h2>The free tool: <a href="https://github.com/benjiidelpech-ctrl/gh-late-commits?via=cc-site">gh-late-commits</a></h2>
+
+<p><a href="https://github.com/benjiidelpech-ctrl/gh-late-commits?via=cc-site">gh-late-commits</a> does the comparison for the most recently updated merged pull requests of a repository. It keeps a branch if its tip differs from the commit it had at the merge, compares it with the base branch and prints a restart command. It is read-only and does not move or merge anything.</p>
+<pre><code>gh extension install benjiidelpech-ctrl/gh-late-commits</code></pre>
+<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. Real output of the installed extension (version 0.1.1), run on 2026-12-19 on the public case above. Exit code 1. The author&rsquo;s name is removed from the commit line, nothing else:</p>
+<pre><code>gh late-commits -R vercel/next.js --limit 100
+LATE COMMITS: 1 branch
+repository   vercel/next.js
+scope        checked 100 of 30464 merged PRs, most recently updated first (--limit 100)
+cost         4 REST + 3 GraphQL requests, REST rate limit left: 4916
+
+BRANCH v/setup-vercel-ci  (PR #103433 https://github.com/vercel/next.js/pull/103433)
+  merged        2026-12-18T11:34:24Z into canary
+  first late    2026-12-18T13:28:38Z, 1h54m14s after the merge
+  commits       1 late commit, not on canary
+    fcc31c46d4  Move lint jobs and typechecking from GitHub Actions to Vercel CI  [author removed, 2026-12-18T13:28:38Z]
+  files         5 touched: .github/workflows/build_and_test.yml, apps/bundle-analyzer/turbo.json, package.json, packages/next/turbo.json, turbo.json
+  on base       4 of 5 touched file(s) have different content on canary
+  note          the branch was rewritten after the merge (it does not descend from the merged head: force-push, or rebuilt from the base after a squash merge)
+  verify        each late commit above must appear in the output of both commands (merged head...tip, then canary...tip):
+    gh api &#x27;repos/vercel/next.js/compare/cab9d9226b84fe9bda659831d19f5a0e49de12e9...fcc31c46d43f1ebd8b5c6b4b4dcb5bba9f454ce0?per_page=100&#x27; --jq &#x27;.status, .ahead_by, (.commits[] | &quot;\(.sha[0:10])  \(.commit.committer.date)  \(.commit.message | split(&quot;\n&quot;)[0])&quot;)&#x27;
+    gh api &#x27;repos/vercel/next.js/compare/canary...fcc31c46d43f1ebd8b5c6b4b4dcb5bba9f454ce0?per_page=100&#x27; --jq &#x27;.status, .ahead_by, (.commits[] | &quot;\(.sha[0:10])  \(.commit.committer.date)  \(.commit.message | split(&quot;\n&quot;)[0])&quot;)&#x27;
+  restart       git fetch origin canary v/setup-vercel-ci &amp;&amp; git switch -c &lt;new&gt; origin/canary &amp;&amp; git cherry-pick fcc31c46d4
+
+set aside (not reported)
+  99 merged PRs whose branch is deleted or still at the merged head
+
+note: dates are the committer date of each commit, not the time of the push.
+note: &quot;on base&quot; compares file content only. A change copied by hand and edited afterwards gives the same signal, so check before acting.</code></pre>
+<p>On <code>-R cli/cli --limit 30</code> the same run printed <code>NONE FOUND</code> and exited 0. Exit codes: 0 nothing found, 1 late commits found, 2 unreadable or incomplete, 64 invalid usage.</p>
+<p>Licence of the tool, from its LICENSE file: free to use for personal and commercial work, with no resale or redistribution of the software. It is not an open-source licence.</p>
+
+</section>
+<section id="limits">
+<h2>What the tool does not do</h2>
+
+<ul>
+<li>It never says a change is &ldquo;lost&rdquo;. A change copied by hand and edited afterwards looks the same, so check before acting.</li>
+<li>It cannot tell a branch recreated by a bot that reuses one name from a real late push, as the note in the output says.</li>
+<li>Pull requests outside the <code>--limit</code> window are not examined, and a branch deleted after the late push is gone.</li>
+<li>It reads at most 5 pages of 100 commits per comparison. A longer list gives <code>UNREADABLE</code>.</li>
+</ul>
+
+</section>
+<section id="alternatives">
+<h2>Other solutions</h2>
+
+<ul>
+<li>Deleting the head branch at merge removes the target of a late push. GitHub has a repository setting, &ldquo;Automatically delete head branches&rdquo;, and says branch protection rules or rulesets can prevent the deletion. It prevents the situation but shows nothing about what already happened.</li>
+<li>Plain <code>git log base..branch</code> is enough for one branch. The tool only loops over many merged pull requests.</li>
+<li>Two repository searches on 2026-12-19 found no similar tool. That does not prove there is none.</li>
+</ul>
+
+</section>
+<section id="sources">
+<h2>Official sources</h2>
+
+<ul>
+<li><a href="https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/merging-a-pull-request">GitHub Docs: Merging a pull request</a></li>
+<li><a href="https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-the-automatic-deletion-of-branches">GitHub Docs: Managing the automatic deletion of branches</a></li>
+<li><a href="https://git-scm.com/docs/git-cherry-pick">Git documentation: git-cherry-pick</a>, <a href="https://git-scm.com/docs/git-log">git-log</a>, <a href="https://git-scm.com/docs/git-branch">git-branch</a></li>
+</ul>
+
+</section>
+</main>
+<footer><p>Independent project. GitHub and Claude Code are names of their owners. Source of this site: MIT licensed.</p></footer>
+</body>
+</html>

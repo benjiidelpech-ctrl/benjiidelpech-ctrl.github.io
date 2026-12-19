@@ -1,0 +1,24 @@
+gh late-commits -R vercel/next.js --limit 100
+LATE COMMITS: 1 branch
+repository   vercel/next.js
+scope        checked 100 of 30464 merged PRs, most recently updated first (--limit 100)
+cost         4 REST + 3 GraphQL requests, REST rate limit left: 4916
+
+BRANCH v/setup-vercel-ci  (PR #103433 https://github.com/vercel/next.js/pull/103433)
+  merged        2026-12-18T11:34:24Z into canary
+  first late    2026-12-18T13:28:38Z, 1h54m14s after the merge
+  commits       1 late commit, not on canary
+    fcc31c46d4  Move lint jobs and typechecking from GitHub Actions to Vercel CI  [author removed, 2026-12-18T13:28:38Z]
+  files         5 touched: .github/workflows/build_and_test.yml, apps/bundle-analyzer/turbo.json, package.json, packages/next/turbo.json, turbo.json
+  on base       4 of 5 touched file(s) have different content on canary
+  note          the branch was rewritten after the merge (it does not descend from the merged head: force-push, or rebuilt from the base after a squash merge)
+  verify        each late commit above must appear in the output of both commands (merged head...tip, then canary...tip):
+    gh api 'repos/vercel/next.js/compare/cab9d9226b84fe9bda659831d19f5a0e49de12e9...fcc31c46d43f1ebd8b5c6b4b4dcb5bba9f454ce0?per_page=100' --jq '.status, .ahead_by, (.commits[] | "\(.sha[0:10])  \(.commit.committer.date)  \(.commit.message | split("\n")[0])")'
+    gh api 'repos/vercel/next.js/compare/canary...fcc31c46d43f1ebd8b5c6b4b4dcb5bba9f454ce0?per_page=100' --jq '.status, .ahead_by, (.commits[] | "\(.sha[0:10])  \(.commit.committer.date)  \(.commit.message | split("\n")[0])")'
+  restart       git fetch origin canary v/setup-vercel-ci && git switch -c <new> origin/canary && git cherry-pick fcc31c46d4
+
+set aside (not reported)
+  99 merged PRs whose branch is deleted or still at the merged head
+
+note: dates are the committer date of each commit, not the time of the push.
+note: "on base" compares file content only. A change copied by hand and edited afterwards gives the same signal, so check before acting.

@@ -1,0 +1,10 @@
+bash gh-did-it-run 15377 -R cli/cli
+cli/cli#15377  base=trunk  head=c2b9994  checks=11  required=3
+  source    POST graphql -> 200
+  source    GET repos/cli/cli/rules/branches/trunk -> 200
+  source    GET repos/cli/cli/branches/trunk/protection/required_status_checks -> 404
+  source    GET repos/cli/cli/branches/trunk -> 200
+  ok        build (ubuntu-latest)  [SUCCESS]
+  ok        build (windows-latest)  [SUCCESS]
+  ok        build (macos-latest)  [SUCCESS]
+verdict: CLEAN

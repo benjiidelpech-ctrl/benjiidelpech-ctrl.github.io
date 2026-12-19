@@ -74,8 +74,8 @@ windows	success
 macos	success
 linux	success
 release	failure</code></pre>
-<p>Attempt 3 of the same run, with the same command, ends with <code>release</code> at <code>success</code>. <code>gh run view 49898843460 -R cli/cli --attempt 3</code> shows the same attempt as a checklist. A job red at attempt 1 and green at attempt 3 on one commit is a flake candidate. Repeat for each rerun run of the last weeks, and add up the minutes of the failed attempts if you want the cost.</p>
-<p>The rerun itself is documented as <code>gh run rerun RUN_ID --failed</code>. I did not run it for this page, and it creates a new attempt, so use it on a repository you own.</p>
+<p>Attempt 3 of the same run, with the same command, ends with <code>release</code> at <code>success</code>. <code>gh run view 49898843460 -R cli/cli --attempt 3</code> shows the same attempt as a checklist. A job red at attempt 1 and green at attempt 3 on one commit is a flake candidate.</p>
+<p>The rerun itself is documented as <code>gh run rerun RUN_ID --failed</code>. I did not run it for this page.</p>
 
 </section>
 <section id="tool">
@@ -83,7 +83,7 @@ release	failure</code></pre>
 
 <p><a href="https://github.com/benjiidelpech-ctrl/gh-lucky-green?via=cc-site">gh-lucky-green</a> does that loop with a request budget. It lists the runs of the last days, keeps those that were rerun, reads the jobs of each attempt and counts, per job, how many times it failed and then passed.</p>
 <pre><code>gh extension install benjiidelpech-ctrl/gh-lucky-green</code></pre>
-<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. It only sends GET requests. Real output of the installed extension (version 0.1.6, installed with the command above), run on 2026-12-19 on one workflow of a public repository. Exit code 1:</p>
+<p>It needs the <code>gh</code> CLI, authenticated, and <code>jq</code>. It only sends GET requests. Real output of the installed extension (version 0.1.8, installed with the command above), run on 2026-12-19 on one workflow of a public repository. Exit code 1:</p>
 <pre><code>gh lucky-green -R cli/cli --days 14 --workflow deployment.yml
 gh-lucky-green  cli/cli  since 2026-12-05 (14 days)  workflow=deployment.yml
 verdict: FLAKY (1 job, 2.9 min lost)
@@ -94,8 +94,9 @@ WORKFLOW        JOB      FLAKES  MIN LOST  LAST SEEN   EXAMPLE
 deployment.yml  release  1       2.9       2026-12-16  https://github.com/cli/cli/actions/runs/49898843460/attempts/1
   evidence  deployment.yml release  run 49898843460: attempt 1 failure -&gt; attempt 2 failure -&gt; attempt 3 success  [GET repos/cli/cli/actions/runs/49898843460/attempts/1..3/jobs]
 sources: 5 API calls (list them with --sources, save the raw responses with --keep DIR)</code></pre>
+<p>Cancelled jobs are never counted as flaky. Jobs cancelled before any runner took them and green on the rerun go in a separate list, with no cause given.</p>
 <p>Licence of the tool, from its LICENSE file: free to use for personal and commercial work, with no resale or redistribution of the software. It is not an open-source licence.</p>
-<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected). The default budget is 300 requests, <code>--max-requests</code> changes it, and when the sample is partial the header says &ldquo;sampled N of M runs&rdquo;. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
+<p>Exit code 0 means no flaky job, 1 means flaky jobs found, 2 an API or runtime error, 3 not enough data (no rerun run could be inspected, or a job name repeated within an attempt and no other flake found). The default budget is 300 requests, <code>--max-requests</code> changes it,. <code>--keep DIR</code> saves the raw responses and <code>--from-data DIR</code> replays them offline.</p>
 
 </section>
 <section id="limits">
@@ -103,14 +104,14 @@ sources: 5 API calls (list them with --sources, save the raw responses with --ke
 
 <ul>
 <li>It only sees reruns of the same run. A flake that was &ldquo;fixed&rdquo; by pushing a new commit leaves no trace.</li>
-<li>Jobs are matched by name between attempts. Renamed jobs and matrix entries with changing names are not matched.</li>
-<li>GitHub returns at most 1000 runs per query. On a busy repository, narrow with <code>--days</code> or <code>--workflow</code>.</li>
+<li>Jobs are matched by name between attempts. Renamed jobs and matrix entries with changing names are not matched. A name that appears twice in one attempt cannot be paired: the tool sets it apart, never guesses, and does not count it.</li>
+<li>The tool reads up to 1000 runs per filtered query. On a busy repository, narrow with <code>--days</code> or <code>--workflow</code>.</li>
 <li>Minutes lost are the wall-clock duration of the failed attempts, not billed minutes.</li>
-<li>A job that only aggregates the others (a final &ldquo;CI Success&rdquo; job, for example) can be counted as a flaky job while it just mirrors them.</li>
+<li>A job that only aggregates the others can be counted as flaky while it just mirrors them. On go-webgpu/goffi, for runs created since 2026-12-17, the tool listed a final &ldquo;CI Success&rdquo; job for 7 runs. In 6 of them it reported no other flaky job, only cancelled ones.</li>
 <li>The minutes can be overestimated when GitHub copies a job&rsquo;s timestamps from one attempt to the next.</li>
-<li>On a very large repository the read can take a long time with no output. I measured about 25 minutes on one such repository.</li>
+<li>On a very large repository the read can take a long time with no output. Two days of runs on that busy repository took about 10 minutes and 111 requests.</li>
 <li>Zero flakes in a partial sample does not prove there are none.</li>
-<li>It lists jobs. It does not find the cause, quarantine a test or change your workflow.</li>
+<li>It lists jobs. It does not find the cause or change your workflow.</li>
 </ul>
 
 </section>
