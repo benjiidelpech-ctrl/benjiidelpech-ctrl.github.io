@@ -21,8 +21,6 @@ VIA = "?via=cc-site"
 OUR = "https://github.com/benjiidelpech-ctrl/"
 SLUGS = [
     "skipped-required-checks",
-    "flaky-jobs-rerun-same-commit",
-    "commits-pushed-after-merge",
     "claude-code-says-done-without-tests",
     "claude-code-weakens-tests",
 ]
@@ -511,6 +509,29 @@ def c_page_structure(root):
     return err
 
 
+def c_date_modified_is_updated(root):
+    err = []
+    for r, f in page_files(root).items():
+        if r == "/" or not os.path.isfile(f):
+            continue
+        raw = read(f)
+        shown = re.findall(r'<p class="meta">Updated (\d{4}-\d{2}-\d{2})</p>', raw)
+        if len(shown) != 1:
+            err.append("%s: expected one visible 'Updated' date, found %d" % (r, len(shown)))
+            continue
+        mods = set()
+        for blk in parse(f).jsonld:
+            try:
+                d = json.loads(blk)
+            except ValueError:
+                continue
+            if isinstance(d, dict) and d.get("@type") == "TechArticle":
+                mods.add(d.get("dateModified"))
+        if mods != {shown[0]}:
+            err.append("%s: dateModified %s differs from visible Updated %s" % (r, sorted(map(str, mods)), shown[0]))
+    return err
+
+
 def c_license(root):
     p = os.path.join(root, "LICENSE")
     if not os.path.isfile(p):
@@ -546,6 +567,7 @@ CHECKS = [
     ("home_lists_all_questions", c_index_lists_questions),
     ("page_structure_and_theme", c_page_structure),
     ("license_mit", c_license),
+    ("date_modified_is_visible_updated", c_date_modified_is_updated),
 ]
 
 
@@ -598,8 +620,9 @@ MUTATIONS = {
     "robots_open": lambda r: _sub(os.path.join(r, "robots.txt"), "User-agent: *", "User-agent: *\nDisallow: /"),
     "llms_txt_short": lambda r: _sub(os.path.join(r, "llms.txt"), "# ", "x ", 1),
     "word_count_400_900": lambda r: _sub(_first(r), "</main>", "<p>" + "word " * 1000 + "</p></main>"),
-    "home_lists_all_questions": lambda r: _sub(os.path.join(r, "index.html"), 'href="/%s/"' % SLUGS[3], 'href="/"'),
+    "home_lists_all_questions": lambda r: _sub(os.path.join(r, "index.html"), 'href="/%s/"' % SLUGS[1], 'href="/"'),
     "page_structure_and_theme": lambda r: _sub(os.path.join(r, "style.css"), "prefers-color-scheme: dark", "prefers-color-scheme: nope"),
+    "date_modified_is_visible_updated": lambda r: _sub(_first(r), '<p class="meta">Updated 2026-12-19</p>', '<p class="meta">Updated 2026-12-18</p>'),
     "license_mit": lambda r: _sub(os.path.join(r, "LICENSE"), "Permission is hereby granted", "Nothing is granted"),
 }
 # Extra red cases for the same checks (a second, different way to break them).

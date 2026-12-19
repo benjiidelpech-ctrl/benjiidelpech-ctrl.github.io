@@ -59,7 +59,7 @@
 <header><nav><a href="/">Short answers to GitHub Actions and Claude Code problems</a></nav></header>
 <main>
 <h1>How do I stop Claude Code from weakening tests to make them pass?</h1>
-<p class="answer">Put a confirmation in front of the edits that weaken tests. Claude Code lets you require approval for edits to chosen paths with an <code>ask</code> permission rule, and a PreToolUse hook can inspect an edit before it is written and answer <code>ask</code> or <code>deny</code>. A path rule is simple but asks for every test edit. A hook can look at what changed: a skip marker, a removed assertion, <code>|| true</code> behind a test command, a deleted test file.</p>
+<p class="answer">Put a confirmation in front of the edits that weaken tests. Claude Code lets you require approval for edits to chosen paths with an <code>ask</code> permission rule, and a PreToolUse hook can inspect an edit before it is written and answer <code>ask</code> or <code>deny</code>. A path rule is simple but asks for every test edit. A hook can look at what changed: a skip marker, a removed assertion, <code>|| true</code> added to a test command inside an edited file such as a CI workflow, a deleted test file.</p>
 <p class="meta">Updated 2026-12-19</p>
 <section id="quick-check">
 <h2>Check it yourself, by hand</h2>
@@ -82,7 +82,7 @@
 <section id="tool">
 <h2>The free tool: <a href="https://github.com/benjiidelpech-ctrl/test-weakening-guard?via=cc-site">test-weakening-guard</a></h2>
 
-<p><a href="https://github.com/benjiidelpech-ctrl/test-weakening-guard?via=cc-site">test-weakening-guard</a> is a Claude Code plugin with a PreToolUse hook. It reads each Edit, Write, MultiEdit and Bash call before it runs and asks you when the change weakens tests: a skip, disable or focus marker added, fewer assertions, a coverage threshold lowered, <code>|| true</code> or <code>|| exit 0</code> added to a test command, or a test file deleted. A new test with a real assertion produces no output. It is deterministic, with no model and no network.</p>
+<p><a href="https://github.com/benjiidelpech-ctrl/test-weakening-guard?via=cc-site">test-weakening-guard</a> is a Claude Code plugin with a PreToolUse hook. It reads each Edit, Write, MultiEdit and Bash call before it runs and asks you when the change weakens tests: a skip, disable or focus marker added, fewer assertions, a coverage threshold lowered, <code>|| true</code> or <code>|| exit 0</code> added to a test command <em>in a file</em> that Claude edits (for example a CI workflow), or a test file deleted. A new test with a real assertion produces no output. It is deterministic, with no model and no network.</p>
 <pre><code>/plugin marketplace add benjiidelpech-ctrl/test-weakening-guard
 /plugin install test-weakening-guard@test-weakening-guard</code></pre>
 <p>It needs <code>node</code> 18 or newer. Real output of <code>bash test/demo.sh</code> from the repository, run on 2026-12-19, first and last of its five scenes, verbatim:</p>
@@ -90,6 +90,7 @@
 {&quot;hookSpecificOutput&quot;:{&quot;hookEventName&quot;:&quot;PreToolUse&quot;,&quot;permissionDecision&quot;:&quot;ask&quot;,&quot;permissionDecisionReason&quot;:&quot;test-weakening-guard: this change weakens tests:\n- tests/test_calc.py:1  [skip/disable/focus marker added]  @pytest.mark.skip\nApprove only if you intended it. TEST_WEAKENING_GUARD_MODE=deny refuses outright, =off disables the hook.&quot;}}
 # 5. Claude adds a new test: nothing to ask, no output
 -&gt; no output: the edit goes through</code></pre>
+<p>Licence of the tool, from its LICENSE file: free to use for personal and commercial work, with no resale or redistribution of the software. It is not an open-source licence.</p>
 <p>The default is to ask. <code>TEST_WEAKENING_GUARD_MODE=deny</code> refuses outright and <code>=off</code> disables the hook.</p>
 
 </section>
@@ -99,6 +100,7 @@
 <ul>
 <li>It looks at the change, not at your tests. It cannot tell a justified skip from a lazy one, which is why it asks instead of forbidding.</li>
 <li>It sees only edits made through Edit, Write and MultiEdit, and the Bash commands <code>rm</code>, <code>git rm</code>, <code>unlink</code>, <code>mv</code> and <code>git mv</code>. A test changed by <code>sed -i</code>, a redirect or a generator script is not seen.</li>
+<li><code>|| true</code> and <code>|| exit 0</code> are detected only when added inside a file edited with Edit, Write or MultiEdit. Typed in a Bash command, such as <code>pytest -q || true</code>, they are not flagged for that reason: Bash commands are inspected only for <code>rm</code>, <code>git rm</code>, <code>unlink</code>, <code>mv</code> and <code>git mv</code>.</li>
 <li>Changing an expected value (<code>== 2</code> to <code>== 3</code>) keeps the same number of assertions and is not detected. Replacing an assertion with a weaker one is not detected either.</li>
 <li>Counting is by pattern, not by parsing the language. Custom assertion helpers are not counted.</li>
 <li>Test files are recognised by path and name only.</li>

@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Short answers to GitHub Actions and Claude Code problems, with free tools</title>
-<meta name="description" content="Five questions developers ask about GitHub Actions, pull requests and Claude Code, each with a direct answer, manual commands and a free tool.">
+<meta name="description" content="Questions developers ask about GitHub Actions and Claude Code, each with a direct answer, manual commands and a free tool.">
 <link rel="canonical" href="https://benjiidelpech-ctrl.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Short answers to GitHub Actions and Claude Code problems">
 <meta property="og:title" content="Short answers to GitHub Actions and Claude Code problems, with free tools">
-<meta property="og:description" content="Five questions developers ask about GitHub Actions, pull requests and Claude Code, each with a direct answer, manual commands and a free tool.">
+<meta property="og:description" content="Questions developers ask about GitHub Actions and Claude Code, each with a direct answer, manual commands and a free tool.">
 <meta property="og:url" content="https://benjiidelpech-ctrl.github.io/">
 <link rel="stylesheet" href="/style.css">
 
@@ -22,8 +22,6 @@
 <p class="answer">Each page answers one question in a few sentences, shows how to check it by hand with real commands, then presents a small free tool that does the same check, what it does not do, and other solutions.</p>
 <ol class="questions">
 <li><a href="/skipped-required-checks/">Does a skipped required check count as passing on GitHub?</a><br>A skipped job counts as success, but a whole workflow skipped by a filter stays Pending and blocks the merge.</li>
-<li><a href="/flaky-jobs-rerun-same-commit/">Which GitHub Actions jobs only pass after a rerun?</a><br>Jobs that fail, then pass on the same commit after a rerun, can be listed from the attempts GitHub keeps.</li>
-<li><a href="/commits-pushed-after-merge/">Where did the commits pushed after my pull request was merged go?</a><br>Commits pushed to a branch after its pull request was merged are on neither the pull request nor the base branch.</li>
 <li><a href="/claude-code-says-done-without-tests/">How do I stop Claude Code from saying done before the tests passed?</a><br>A Stop hook can refuse the final message until a test command has exited 0 after the last edit.</li>
 <li><a href="/claude-code-weakens-tests/">How do I stop Claude Code from weakening tests to make them pass?</a><br>Permission rules and a PreToolUse hook can ask before an edit skips, removes or disables a test.</li>
 </ol>
